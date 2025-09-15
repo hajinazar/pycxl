@@ -9,3 +9,4 @@
 
 3) Version 1.8.1: added '-u' option
 4) Version 1.8.2: internal code-changes: no new feature
+5) Version 1.8.3: bug fix for option '-t'; added options '-x,-w,-z'

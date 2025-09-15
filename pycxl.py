@@ -8,7 +8,7 @@
 #             for a system of arbitrary dimensions            #
 #                                                             #
 #  Copyright (c) 2023, Samad Hajinazar                        #
-#  samadh~at~buffalo.edu                 v1.8.2 - 08/19/2025  #
+#  samadh~at~buffalo.edu                 v1.8.3 - 09/15/2025  #
 # =========================================================== #
 
 #
@@ -48,8 +48,6 @@ import argparse
 ### Internal variables
 # Main plot object
 plot = None
-# Threshold of zero distance above hull: [energy unit]*10^-6
-thrs = 1e-6
 # Numerical zero (values smaller than this are zero)
 zero = 1e-6
 # Default value of distance above hull (if failed for a point)
@@ -62,8 +60,14 @@ fs_cb_title = 10
 fs_cb_label = 8
 fs_ax_label = None
 fs_tk_label = None
+# Color for "tags" (if shown in output plot figure)
+tag_color   = 'black'
+# Color for grid lines (in ternary plot figure)
+grd_color   = 'darkgray'
 
 ### Command-line adjustable variables
+# Threshold of zero distance above hull (per atom in "energy unit")
+izer = 1e-6
 # Resolution of output image (binary and ternary)
 idpi = 200
 # Make graphic "png" output image type (False for "pdf")
@@ -84,6 +88,8 @@ ipln = False
 inln = False
 # Add tags to data points ("inp#" if not given in the input)
 itag = False
+# Show tags for data points in the output plot figure
+istg = False
 # Print some debug outputs
 idbg = False
 # Y-axis range for binary plots (set one/both to valid floats to work)
@@ -98,6 +104,8 @@ infm = False
 iunf = None
 # Fill hull points with actual color (according to colorbar)
 iact = False
+# The label of Y axis in binary plots
+iaxl = 'formation energy'
 
 # ====================================================
 # Check if string variable is a legit number
@@ -143,22 +151,23 @@ def read_inpt_file(flname):
   all_labels = []
 
   sttag = 0
+
   for line in allns:
     s = line.split()
     if isit_numb_vari(s[0]):
+      sttag += 1
       for j in range(0, ndims):
         all_points.append(float(s[j]))
-      # Handle optional identifiers
+      # Handle optional identifier tags
       idtag = ""
-      if itag:
-        idtag = "inp"+str(sttag)
-        sttag += 1
       if len(s) > ndims:
         idtag = line
         for j in range(0, ndims):
           idtag = idtag.split(maxsplit=1)[1]
         if idtag.startswith("#"):
           idtag = idtag[1:]
+      if itag and idtag == "":
+        idtag = "inp"+str(sttag)
       all_idtags.append(idtag.strip())
     elif not s[0].startswith("#"):
       all_labels = s
@@ -341,7 +350,7 @@ def find_dist_hull(inhull, inpoint):
   tmparr.sort()
   above_hull = newpnt[hll_ndim - 1] - tmparr[0]
   # A tiny adjustment!
-  if abs(above_hull) < thrs:
+  if abs(above_hull) < izer:
     above_hull = 0.0
 
   return above_hull
@@ -380,7 +389,7 @@ def save_data_plot(inpoints, indistan, intags, inplanex, inplaney, flname):
   f2.write("#% 14s   % 14s   % 14s   % 14s\n" % ("x", "y", "form_ene", "distance"))
 
   for i in range(0, len(inpoints)):
-    if indistan[i] >= thrs:
+    if indistan[i] >= izer:
       f1.write(" % 14.6lf   % 14.6lf   % 14.6lf   % 14.6lf   % s\n" %
            (inpoints[i][0], inpoints[i][1], inpoints[i][2], indistan[i], intags[i]))
     else:
@@ -402,7 +411,7 @@ def save_data_plot(inpoints, indistan, intags, inplanex, inplaney, flname):
 # ====================================================
 # Return adjusted coords for points and hull vertices
 # ====================================================
-def calc_data_plot(inhull, indist):
+def calc_data_plot(inhull, indist, intags):
   # Here, we produce adjusted x-y coords of data points and planes, ready
   #   to be plotted in a 2D plot, for both binary and ternary systems.
   # For each data point, we store adjusted coordinates,
@@ -427,6 +436,10 @@ def calc_data_plot(inhull, indist):
   hplnx = []
   # Hyperplane vertices: adjusted y-coords
   hplny = []
+  # Tags of non-hull points
+  topnt = []
+  # Tags of hull points
+  thpnt = []
 
   ### Find "adjusted" coordinates of all data points (plus their fene/dist)
   for i in range(0, npnts):
@@ -441,14 +454,14 @@ def calc_data_plot(inhull, indist):
 
   ### Make lists of the indices and coordinates+fene+dist for hull/non-hull data points
   for i in range(0, npnts):
-    if indist[i] < thrs:
+    if indist[i] < izer:
+      thpnt.append(intags[i])
       lhpnt.append(i)
       hpnts = np.vstack((hpnts, apnts[i]))
     else:
+      topnt.append(intags[i])
       lopnt.append(i)
       opnts = np.vstack((opnts, apnts[i]))
-  hpnts = hpnts[hpnts[:, 0].argsort()]
-  opnts = opnts[opnts[:, 0].argsort()]
 
   if idbg: print("\n=== Final hull points\n"); print(lhpnt)
   if idbg: print("\n=== Final hyperplanes\n");
@@ -482,7 +495,7 @@ def calc_data_plot(inhull, indist):
   if idbg: print("\n=== Hyperplane x coord\n"); print(hplnx)
   if idbg: print("\n=== Hyperplane y coord\n"); print(hplny)
 
-  return apnts, opnts, hpnts, hplnx, hplny
+  return apnts, opnts, hpnts, hplnx, hplny, topnt, thpnt
 
 # ====================================================
 # Binary-specific plot adjustments
@@ -507,7 +520,7 @@ def hull_plot_binr(plot, inlbls):
     inlbls.append('B')
 
   ### Print labels etc
-  plot.ylabel("formation energy", fontsize=fs_ax_label)
+  plot.ylabel(iaxl, fontsize=fs_ax_label)
   plot.xlabel(r"$\mathrm{x\ in}\ \mathbf{%s}_\mathrm{1-x}\,\mathbf{%s}_\mathrm{x}$" %
               (inlbls[0],inlbls[1]), fontsize=fs_ax_label)
 
@@ -600,7 +613,7 @@ def hull_plot_tern(plot, inlbls):
       epy += [ A[1] + i * B[1]/nticks,  C[1] - i * C[1]/nticks ,
                A[1] + i * C[1]/nticks,  A[1] + i * C[1]/nticks ,
                A[1] + i * C[1]/nticks,  A[1] + i * B[1]/nticks ]
-    plot.plot(epx, epy, linestyle='dashed', c='darkgray', lw=0.5, zorder=0)
+    plot.plot(epx, epy, linestyle='dashed', c=grd_color, lw=0.5, zorder=0)
 
 # ====================================================
 # Plot convex hull (only binary and ternary systems) 
@@ -617,7 +630,7 @@ def hull_plot_main(inhull, indist, inlabl, intags, flname):
     return
 
   ### Find adjusted coords for data points and hull plane vertices
-  alpoints, nlpoints, hlpoints, hlplanex, hlplaney = calc_data_plot(inhull, indist)
+  alpoints, nlpoints, hlpoints, hlplanex, hlplaney , tagnl, taghl = calc_data_plot(inhull, indist, intags)
 
   ### Save output files for points coordinates and lines (e.g., gnuplot)
   save_data_plot(alpoints, indist, intags, hlplanex, hlplaney, flname)
@@ -737,6 +750,16 @@ def hull_plot_main(inhull, indist, inlabl, intags, flname):
                    clip_on=False, zorder=5, alpha=None, edgecolors=iclr, linewidth=ewid,
                    s=size, marker=mrkr, c='white'   , cmap=None   , norm=None)
 
+  # Add tags to the plot
+  if istg:
+    if not iohl:
+      for i in range(0, len(tagnl)):
+        plot.annotate(tagnl[i], (nlpoints[i][0], nlpoints[i][1]), textcoords="offset points", color=tag_color,
+                      xytext=(5, -10), ha='left', fontsize=8) #arrowprops=dict(facecolor='black', shrink=0.01)
+    for i in range(0, len(taghl)):
+      plot.annotate(taghl[i], (hlpoints[i][0], hlpoints[i][1]), textcoords="offset points", color=tag_color,
+                    xytext=(5, -10), ha='left', fontsize=8) #arrowprops=dict(facecolor='black', shrink=0.01)
+
   # Add the colorbar (for uniform colors, only a placeholder)
   if iunf:
     cb = plot.colorbar(ps, label="" , boundaries = [-zero, +zero])
@@ -761,7 +784,7 @@ def prnt_prog_hdrs():
   print("=============================================")
   print("pycxl: Python Script to Calculate Convex Hull")
   print("                                             ")
-  print("Samad Hajinazar  samadh~at~buffalo.edu v1.8.2")
+  print("Samad Hajinazar  samadh~at~buffalo.edu v1.8.3")
   print("=============================================")
   print()
 
@@ -770,11 +793,12 @@ def prnt_prog_hdrs():
 # ====================================================
 def chck_inpt_args():
   ### Use global variables for possible updating through command-line options
-  global iifl, ifrm, ipng, ibkg, idpi, iyax, icbr, iclr, ipln, inln, iohl, isqr, iact, iunf, infm, itag, idbg
+  global iifl,ifrm,izer,ipng,ibkg,idpi,iyax,icbr,iclr,ipln,inln,iohl,isqr,iact,iunf,infm,iaxl,itag,istg,idbg
 
   parser = argparse.ArgumentParser()
   parser.add_argument("-i", "--input", type=str, default=iifl, help="Input file name")
   parser.add_argument("-f", "--formene", action="store_true", default=ifrm, help="Use formation enes to color points")
+  parser.add_argument("-z", "--zero", type=float, default=izer, help="Threshold for 'zero' of distance above hull")
   parser.add_argument("-g", "--graphics", action="store_true", default=ipng, help="Output png graphics instead of pdf")
   parser.add_argument("-b", "--background", action="store_true", default=ibkg, help="Transparent background in output plot")
   parser.add_argument("-r", "--resolution", type=int, default=idpi, help="Resolution (dpi) of output plot")
@@ -795,7 +819,9 @@ def chck_inpt_args():
   parser.add_argument("-u", "--uniformcolor", type=str, default=iunf, help="Fill all points with the given 'Named' color")
   parser.add_argument("-s", "--squarepoints", action="store_true", default=isqr, help="Show hull points as square")
   parser.add_argument("-n", "--noformathull", action="store_true", default=infm, help="No shape format for hull points")
+  parser.add_argument("-x", "--axislabel", type=str, default=iaxl, help="Y-axis label in binary plots")
   parser.add_argument("-t", "--tags", action="store_true", default=itag, help="Add tags to all input data")
+  parser.add_argument("-w", "--showtags", action="store_true", default=istg, help="Show tags in output plot figure")
   parser.add_argument("-d", "--debug", action="store_true", default=idbg, help="Print debug info")
   args = parser.parse_args()
 
@@ -819,6 +845,7 @@ def chck_inpt_args():
   icbr = args.colorbar
   ipng = args.graphics
   ifrm = args.formene
+  izer = args.zero
   iohl = args.onlyhull
   ipln = args.plain
   inln = args.lineless
@@ -830,7 +857,9 @@ def chck_inpt_args():
   iact = args.actualcolor
   iunf = args.uniformcolor
   infm = args.noformathull
+  iaxl = args.axislabel
   itag = args.tags
+  istg = args.showtags
   idbg = args.debug
 
 # ====================================================
@@ -908,10 +937,10 @@ if __name__ == '__main__':
   ### Check if given colors are valid (only if matplotlib is found)
   if plot:
     if not colors.is_color_like(iclr):
-      print("Error: the color name '%s' for edges  is not valid\n" % iclr)
+      print("Error: the color name '%s' for edges  is not valid" % iclr)
       exit()
     if iunf != None and (not colors.is_color_like(iunf)):
-      print("Error: the color name '%s' for points is not valid\n" % iunf)
+      print("Error: the color name '%s' for points is not valid" % iunf)
       exit()
 
   ### Main task
