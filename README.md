@@ -44,7 +44,7 @@ See the howto.pdf file.
 
 ## **Cite**
 
-Samad Hajinazar. (2025). hajinazar/pycxl: Pycxl. Zenodo. https://doi.org/10.5281/zenodo.15585321
+Samad Hajinazar. (2025). pycxl: Python Script to Calculate Convex Hull. Zenodo. https://doi.org/10.5281/zenodo.15585321
 
 ## **Contact and bug reports**
 
