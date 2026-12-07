@@ -8,7 +8,7 @@
 #             for a system of arbitrary dimensions            #
 #                                                             #
 #  Copyright (c) 2023, Samad Hajinazar                        #
-#  samadh~at~buffalo.edu                 v1.8.3 - 09/15/2025  #
+#  samadh~at~buffalo.edu                 v1.8.4 - 02/04/2026  #
 # =========================================================== #
 
 #
@@ -96,8 +96,10 @@ idbg = False
 iyax = [ None, None ]
 # Max for color code (set to a valid float to work)
 icbr = None
-# Plot hull points as square
-isqr = False
+# Shape of the hull points (matplotlib choices 'o','s','^>v<','D','P','X')
+ishp = "o"
+# Transparency of non-hull points (alpha value)
+ivtr = 0.7
 # No format for hull point shape (disables '-s', '-e' for points)
 infm = False
 # Fill "all" points with the given uniform color (must have a valid color name)
@@ -709,31 +711,31 @@ def hull_plot_main(inhull, indist, inlabl, intags, flname):
 
   # (1) A "place-holder" to setup the colorbar
   ps= plot.scatter(hlpoints[:, 0], np.ma.masked_outside(hlpoints[:, 1], minr, maxr),
-                   clip_on=False, zorder=0, alpha=0.7,  edgecolors=None, linewidth=ewid,
+                   clip_on=False, zorder=0, alpha=ivtr,  edgecolors=None, linewidth=ewid,
                    s=0   , marker=mrkr, c=cb_pnts[1], cmap=cb_cmap, norm=cb_norm)
 
   # (2) The plot for non-hull points
   if not iohl:
     if not infm and iunf:
       plot.scatter(nlpoints[:, 0], np.ma.masked_outside(nlpoints[:, 1], minr, maxr),
-                   clip_on=False, zorder=None, alpha=0.7,  edgecolors=None, linewidth=ewid,
+                   clip_on=False, zorder=None, alpha=ivtr,  edgecolors=None, linewidth=ewid,
                    s=size, marker=mrkr, c=iunf      , cmap=None   , norm=None)
     else:
       plot.scatter(nlpoints[:, 0], np.ma.masked_outside(nlpoints[:, 1], minr, maxr),
-                   clip_on=False, zorder=None, alpha=0.7,  edgecolors=None, linewidth=ewid,
+                   clip_on=False, zorder=None, alpha=ivtr,  edgecolors=None, linewidth=ewid,
                    s=size, marker=mrkr, c=cb_pnts[0], cmap=cb_cmap, norm=cb_norm)
 
   # (3) The plot for hull points (with/without formatting options)
   if infm:
     plot.scatter(hlpoints[:, 0], np.ma.masked_outside(hlpoints[:, 1], minr, maxr),
-                 clip_on=False, zorder=None, alpha=0.7,  edgecolors=None, linewidth=ewid,
+                 clip_on=False, zorder=None, alpha=ivtr,  edgecolors=None, linewidth=ewid,
                  s=size, marker=mrkr, c=cb_pnts[1], cmap=cb_cmap, norm=cb_norm)
   else:
     #
     if not iclr:
       ewid = 0
-    if isqr:
-      mrkr = 's'
+    if ishp != 'o':
+      mrkr = ishp
       size = 85
     #
     size = size - ewid
@@ -784,7 +786,7 @@ def prnt_prog_hdrs():
   print("=============================================")
   print("pycxl: Python Script to Calculate Convex Hull")
   print("                                             ")
-  print("Samad Hajinazar  samadh~at~buffalo.edu v1.8.3")
+  print("Samad Hajinazar  samadh~at~buffalo.edu v1.8.4")
   print("=============================================")
   print()
 
@@ -793,7 +795,7 @@ def prnt_prog_hdrs():
 # ====================================================
 def chck_inpt_args():
   ### Use global variables for possible updating through command-line options
-  global iifl,ifrm,izer,ipng,ibkg,idpi,iyax,icbr,iclr,ipln,inln,iohl,isqr,iact,iunf,infm,iaxl,itag,istg,idbg
+  global iifl,ifrm,izer,ipng,ibkg,idpi,iyax,icbr,iclr,ipln,inln,iohl,ishp,ivtr,iact,iunf,infm,iaxl,itag,istg,idbg
 
   parser = argparse.ArgumentParser()
   parser.add_argument("-i", "--input", type=str, default=iifl, help="Input file name")
@@ -817,7 +819,8 @@ def chck_inpt_args():
   parser.add_argument("-e", "--edgecolor", type=str, default=iclr, help="Color hull points and tie lines with the given 'Named' color")
   parser.add_argument("-a", "--actualcolor", action="store_true", default=iact, help="Fill hull points with actual colors")
   parser.add_argument("-u", "--uniformcolor", type=str, default=iunf, help="Fill all points with the given 'Named' color")
-  parser.add_argument("-s", "--squarepoints", action="store_true", default=isqr, help="Show hull points as square")
+  parser.add_argument("-s", "--shapepoints", type=str, default=ishp, help="Shape of the hull points ('os^>v<DPX...')")
+  parser.add_argument("-v", "--viewtransparency", type=float, default=ivtr, help="Transparency 'alpha' of points (0 to 1)")
   parser.add_argument("-n", "--noformathull", action="store_true", default=infm, help="No shape format for hull points")
   parser.add_argument("-x", "--axislabel", type=str, default=iaxl, help="Y-axis label in binary plots")
   parser.add_argument("-t", "--tags", action="store_true", default=itag, help="Add tags to all input data")
@@ -853,7 +856,8 @@ def chck_inpt_args():
   iclr = args.edgecolor
   idpi = args.resolution
   iifl = args.input
-  isqr = args.squarepoints
+  ishp = args.shapepoints
+  ivtr = args.viewtransparency
   iact = args.actualcolor
   iunf = args.uniformcolor
   infm = args.noformathull
